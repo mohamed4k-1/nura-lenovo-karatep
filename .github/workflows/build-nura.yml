@@ -30,7 +30,7 @@ jobs:
   build_nura:
     name: Build Nura (${{ github.event.inputs.ui || 'phosh' }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
 
     steps:
       - name: Checkout nura-lenovo-karatep
@@ -92,9 +92,10 @@ jobs:
           python3 "$PMB" -y --details-to-stdout install --password 147147 --no-sparse
           mkdir -p /tmp/nura-export /tmp/nura-out
           python3 "$PMB" -y --details-to-stdout export /tmp/nura-export --no-install
-          cp -L /tmp/nura-export/* /tmp/nura-out/
+          cp -rL /tmp/nura-export/* /tmp/nura-out/
           ls -lh /tmp/nura-out/
           for img in /tmp/nura-out/*.img; do
+            [ -f "$img" ] || continue
             case "$(basename "$img")" in
               boot.img*) ;;
               *) xz -T0 -6 "$img" ;;

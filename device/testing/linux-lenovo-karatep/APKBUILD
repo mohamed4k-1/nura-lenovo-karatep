@@ -72,5 +72,5 @@ package() {
 
 # Run 'pmbootstrap checksum linux-lenovo-karatep' before building to populate the tarball sha512sum
 sha512sums="
-13e2df3d467746a9f5290c3b49d8b285d949b72fa0d19b0d764b4bf133ee9ae1d34e33dd91f62a1b47e0099d36d96b849222618b76cf62dd6122adb8f0ec92af  config-lenovo-karatep.aarch64
+821b5fb5558c4d5264739e48fc6dbb852da5dd0ab8c5b9bb44c116bbb8b51382e754941a62ab6eeafbac363a597414959181217646200817e406356880f0f971  config-lenovo-karatep.aarch64
 "
