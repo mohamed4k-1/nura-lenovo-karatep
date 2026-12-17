@@ -51,9 +51,9 @@ jobs:
           git clone --depth=1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git /tmp/pmbootstrap
           git clone --depth=1 https://gitlab.postmarketos.org/postmarketOS/pmaports.git /tmp/pmaports
           mkdir -p /tmp/pmaports/device/testing
-          rm -rf /tmp/pmaports/device/testing/device-lenovo-karatep \
-                 /tmp/pmaports/device/testing/linux-lenovo-karatep \
-                 /tmp/pmaports/device/testing/alsa-ucm-conf-lenovo-karatep
+          rm -rf /tmp/pmaports/device/*/device-lenovo-karatep \
+                 /tmp/pmaports/device/*/linux-lenovo-karatep \
+                 /tmp/pmaports/device/*/alsa-ucm-conf-lenovo-karatep
           cp -r "${{ github.workspace }}/device/testing/device-lenovo-karatep" /tmp/pmaports/device/testing/
           cp -r "${{ github.workspace }}/device/testing/linux-lenovo-karatep" /tmp/pmaports/device/testing/
           cp -r "${{ github.workspace }}/device/testing/alsa-ucm-conf-lenovo-karatep" /tmp/pmaports/device/testing/
