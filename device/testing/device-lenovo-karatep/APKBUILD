@@ -1,0 +1,40 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="mohamed4k-1 <mohamed4k-1@users.noreply.github.com>"
+pkgname=device-lenovo-karatep
+pkgdesc="Lenovo K6 Note (karatep / K53a48)"
+pkgver=1
+pkgrel=0
+url="https://nura.eco"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	alsa-ucm-conf-lenovo-karatep
+	firmware-qcom-adreno-a530
+	linux-lenovo-karatep
+	lk2nd-msm8952
+	mkbootimg
+	msm-firmware-loader
+	postmarketos-base
+	qbootctl
+	soc-qcom-msm89x7
+	soc-qcom-msm89x7-modem
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	modules-initfs
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums="
+287050bdab67a6865c2049cac04bf810f3fdf47ea0fbf6a5b9536e5fc3a825934ba3cde68ddd98e8433be68e2f61da905b654408cbfd3bdb3d45185f81eec1ca  deviceinfo
+f6daa01a2aa05b08b088d32806f13093fa668bb1adaf3ab6755b0f151f10d1b57b2a83b58ddfaab7029d81037bad8eccd88059ffbb0d90277720ed006b21fcdc  modules-initfs
+"
