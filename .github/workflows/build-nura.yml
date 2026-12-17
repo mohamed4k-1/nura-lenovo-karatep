@@ -61,15 +61,19 @@ jobs:
       - name: Configure pmbootstrap and update package checksums
         run: |
           PMB="/tmp/pmbootstrap/pmbootstrap.py"
-          mkdir -p /tmp/pmb_work
-          python3 "$PMB" -y config aports /tmp/pmaports
-          python3 "$PMB" -y config work /tmp/pmb_work
-          python3 "$PMB" -y config device lenovo-karatep
-          python3 "$PMB" -y config ui "${{ github.event.inputs.ui || 'phosh' }}"
-          python3 "$PMB" -y config user user
-          python3 "$PMB" -y config jobs "$(nproc)"
-          python3 "$PMB" -y config build_pkgs_on_install True
-          python3 "$PMB" -y config sudo_timer True
+          mkdir -p /tmp/pmb_work "$HOME/.config"
+          printf '%s\n' \
+            "[pmbootstrap]" \
+            "aports = /tmp/pmaports" \
+            "work = /tmp/pmb_work" \
+            "device = lenovo-karatep" \
+            "ui = ${{ github.event.inputs.ui || 'phosh' }}" \
+            "user = user" \
+            "jobs = $(nproc)" \
+            "build_pkgs_on_install = True" \
+            "sudo_timer = True" \
+            > "$HOME/.config/pmbootstrap_v3.cfg"
+          python3 "$PMB" -y status
           python3 "$PMB" -y checksum linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
 
       - name: Build karatep packages and Nura image
