@@ -1,0 +1,26 @@
+maintainer="mohamed4k-1 <mohamed4k-1@users.noreply.github.com>"
+pkgname=alsa-ucm-conf-lenovo-karatep
+pkgver=1.0
+pkgrel=0
+pkgdesc="ALSA UCM2 profile for Lenovo K6 Note (karatep)"
+url="https://github.com/mohamed4k-1/android_device_lenovo_karatep_mainline"
+arch="aarch64"
+license="BSD-3-Clause"
+depends="soc-qcom-msm89x7-ucm"
+source="
+	lenovo-karatep.conf
+	HiFi.conf
+"
+options="!check !archcheck"
+
+package() {
+	install -Dm644 "$srcdir"/lenovo-karatep.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/conf.d/lenovo-karatep/lenovo-karatep.conf
+	install -Dm644 "$srcdir"/HiFi.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/Lenovo/karatep/HiFi.conf
+}
+
+sha512sums="
+68d190b920b47dc1d78d25e13472f78417e07c86c19cdfcc58e8c372b1cc67c686c2b1047888b89f7a05c5b61ea9a8bbd24300fe88fa57df8fff42af324d5366  lenovo-karatep.conf
+cc5d49a6b4c414d0393932b4c78beb0affbc4c1b6d9149aaafdfc0fb8baecea780deca74676280c8e0b45ce8447720098dc690168808c48cb15d13d976a26945  HiFi.conf
+"
