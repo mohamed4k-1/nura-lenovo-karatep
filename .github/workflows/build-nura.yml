@@ -76,15 +76,15 @@ jobs:
             "sudo_timer = True" \
             > "$HOME/.config/pmbootstrap_v3.cfg"
           python3 "$PMB" -y status
-          python3 "$PMB" -y checksum linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
+          python3 "$PMB" -y --details-to-stdout checksum linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
 
       - name: Build karatep packages and Nura image
         run: |
           PMB="/tmp/pmbootstrap/pmbootstrap.py"
-          python3 "$PMB" -y build linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
-          python3 "$PMB" -y install --password 147147 --no-sparse
+          python3 "$PMB" -y --details-to-stdout build linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
+          python3 "$PMB" -y --details-to-stdout install --password 147147 --no-sparse
           mkdir -p /tmp/nura-export /tmp/nura-out
-          python3 "$PMB" -y export /tmp/nura-export --no-install
+          python3 "$PMB" -y --details-to-stdout export /tmp/nura-export --no-install
           cp -L /tmp/nura-export/* /tmp/nura-out/
           ls -lh /tmp/nura-out/
           for img in /tmp/nura-out/*.img; do
@@ -94,6 +94,13 @@ jobs:
             esac
           done
           ls -lh /tmp/nura-out/
+
+      - name: Dump pmbootstrap log on failure
+        if: failure()
+        run: |
+          if [ -f /tmp/pmb_work/log.txt ]; then
+            tail -n 150 /tmp/pmb_work/log.txt
+          fi
 
       - name: Upload Nura build artifacts
         uses: actions/upload-artifact@v4
