@@ -2,7 +2,7 @@
 maintainer="mohamed4k-1 <mohamed4k-1@users.noreply.github.com>"
 pkgname=device-lenovo-karatep
 pkgdesc="Lenovo K6 Note (karatep / K53a48)"
-pkgver=1
+pkgver=5
 pkgrel=0
 url="https://nura.eco"
 license="MIT"
