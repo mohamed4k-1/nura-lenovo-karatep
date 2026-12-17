@@ -61,9 +61,16 @@ jobs:
       - name: Configure pmbootstrap and update package checksums
         run: |
           PMB="/tmp/pmbootstrap/pmbootstrap.py"
-          mkdir -p /tmp/pmb_work/cache_git "$HOME/.config"
+          mkdir -p /tmp/pmb_work/cache_distfiles /tmp/pmb_work/cache_git "$HOME/.config"
           chmod 700 /tmp/pmb_work /tmp/pmb_work/cache_git
           printf '9\n' > /tmp/pmb_work/version
+          COMMIT=$(sed -n 's/^_commit="\([^"]*\)"/\1/p' "${{ github.workspace }}/device/testing/linux-lenovo-karatep/APKBUILD")
+          git init /tmp/linux-src
+          git -C /tmp/linux-src fetch --depth=1 https://github.com/mohamed4k-1/linux.git "$COMMIT"
+          git -C /tmp/linux-src archive --format=tar.gz --prefix="linux-${COMMIT}/" \
+            -o "/tmp/pmb_work/cache_distfiles/linux-lenovo-karatep-${COMMIT}.tar.gz" FETCH_HEAD
+          chmod 644 "/tmp/pmb_work/cache_distfiles/linux-lenovo-karatep-${COMMIT}.tar.gz"
+          rm -rf /tmp/linux-src
           printf '%s\n' \
             "[pmbootstrap]" \
             "aports = /tmp/pmaports" \
