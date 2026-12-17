@@ -89,6 +89,7 @@ jobs:
         run: |
           PMB="/tmp/pmbootstrap/pmbootstrap.py"
           python3 "$PMB" -y --details-to-stdout build linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
+          python3 "$PMB" -y --details-to-stdout update
           python3 "$PMB" -y --details-to-stdout install --password 147147 --no-sparse
           mkdir -p /tmp/nura-export /tmp/nura-out
           python3 "$PMB" -y --details-to-stdout export /tmp/nura-export --no-install
