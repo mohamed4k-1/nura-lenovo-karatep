@@ -1,0 +1,108 @@
+name: Build Nura (postmarketOS) for lenovo-karatep
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      ui:
+        description: "Nura UI environment"
+        required: true
+        default: "phosh"
+        type: choice
+        options:
+          - "phosh"
+          - "plasma-mobile"
+          - "gnome-mobile"
+          - "sxmo-de-sway"
+          - "console"
+      publish_release:
+        description: "Publish output images as a GitHub Release"
+        required: true
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+jobs:
+  build_nura:
+    name: Build Nura (${{ github.event.inputs.ui || 'phosh' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout nura-lenovo-karatep
+        uses: actions/checkout@v4
+
+      - name: Free space and install pmbootstrap host dependencies
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            binfmt-support ca-certificates curl dosfstools git multipath-tools \
+            openssl python3 python3-pip qemu-user-static util-linux xz-utils
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo update-binfmts --enable || true
+
+      - name: Clone pmbootstrap and upstream Nura pmaports
+        run: |
+          git clone --depth=1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git /tmp/pmbootstrap
+          git clone --depth=1 https://gitlab.postmarketos.org/postmarketOS/pmaports.git /tmp/pmaports
+          mkdir -p /tmp/pmaports/device/testing
+          rm -rf /tmp/pmaports/device/testing/device-lenovo-karatep \
+                 /tmp/pmaports/device/testing/linux-lenovo-karatep \
+                 /tmp/pmaports/device/testing/alsa-ucm-conf-lenovo-karatep
+          cp -r "${{ github.workspace }}/device/testing/device-lenovo-karatep" /tmp/pmaports/device/testing/
+          cp -r "${{ github.workspace }}/device/testing/linux-lenovo-karatep" /tmp/pmaports/device/testing/
+          cp -r "${{ github.workspace }}/device/testing/alsa-ucm-conf-lenovo-karatep" /tmp/pmaports/device/testing/
+
+      - name: Configure pmbootstrap and update package checksums
+        run: |
+          PMB="/tmp/pmbootstrap/pmbootstrap.py"
+          mkdir -p /tmp/pmb_work
+          python3 "$PMB" -y config aports /tmp/pmaports
+          python3 "$PMB" -y config work /tmp/pmb_work
+          python3 "$PMB" -y config device lenovo-karatep
+          python3 "$PMB" -y config ui "${{ github.event.inputs.ui || 'phosh' }}"
+          python3 "$PMB" -y config user user
+          python3 "$PMB" -y config jobs "$(nproc)"
+          python3 "$PMB" -y config build_pkgs_on_install True
+          python3 "$PMB" -y config sudo_timer True
+          python3 "$PMB" -y checksum linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
+
+      - name: Build karatep packages and Nura image
+        run: |
+          PMB="/tmp/pmbootstrap/pmbootstrap.py"
+          python3 "$PMB" -y build linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
+          python3 "$PMB" -y install --password 147147 --no-sparse
+          mkdir -p /tmp/nura-export /tmp/nura-out
+          python3 "$PMB" -y export /tmp/nura-export --no-install
+          cp -L /tmp/nura-export/* /tmp/nura-out/
+          ls -lh /tmp/nura-out/
+          for img in /tmp/nura-out/*.img; do
+            case "$(basename "$img")" in
+              boot.img*) ;;
+              *) xz -T0 -6 "$img" ;;
+            esac
+          done
+          ls -lh /tmp/nura-out/
+
+      - name: Upload Nura build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nura-lenovo-karatep-${{ github.event.inputs.ui || 'phosh' }}-${{ github.run_id }}
+          path: /tmp/nura-out/*
+
+      - name: Publish GitHub Release
+        if: (github.event.inputs.publish_release || 'true') == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: nura-${{ github.event.inputs.ui || 'phosh' }}-${{ github.run_id }}
+        run: |
+          gh release create "$TAG_NAME" /tmp/nura-out/* \
+            --target "${{ github.sha }}" \
+            --title "Nura (${{ github.event.inputs.ui || 'phosh' }}) for Lenovo K6 Note (#${{ github.run_number }})" \
+            --notes "Built from mohamed4k-1/linux (msm89x7/7.1.3). Default SSH/login user: \`user\`, password: \`147147\`." \
+            --prerelease
