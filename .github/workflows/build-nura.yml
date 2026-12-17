@@ -61,7 +61,9 @@ jobs:
       - name: Configure pmbootstrap and update package checksums
         run: |
           PMB="/tmp/pmbootstrap/pmbootstrap.py"
-          mkdir -p /tmp/pmb_work "$HOME/.config"
+          mkdir -p /tmp/pmb_work/cache_git "$HOME/.config"
+          chmod 700 /tmp/pmb_work /tmp/pmb_work/cache_git
+          printf '9\n' > /tmp/pmb_work/version
           printf '%s\n' \
             "[pmbootstrap]" \
             "aports = /tmp/pmaports" \
