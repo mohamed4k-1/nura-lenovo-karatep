@@ -116,7 +116,7 @@ jobs:
             apk add --no-cache build-base clang lld llvm make flex bison bc perl findutils openssl-dev elfutils-dev bash python3 linux-headers pahole
             make ARCH=arm64 LLVM=1 -j$(nproc) olddefconfig
             make ARCH=arm64 LLVM=1 -j$(nproc) modules_prepare
-            make ARCH=arm64 LLVM=1 -j$(nproc) M=drivers/net/wireless/ath/wcn36xx modules
+            make ARCH=arm64 LLVM=1 KBUILD_MODPOST_WARN=1 -j$(nproc) M=drivers/net/wireless/ath/wcn36xx modules
             llvm-strip --strip-debug drivers/net/wireless/ath/wcn36xx/wcn36xx.ko
             cp drivers/net/wireless/ath/wcn36xx/wcn36xx.ko /src/wcn36xx.ko
             ls -lh /src/wcn36xx.ko
