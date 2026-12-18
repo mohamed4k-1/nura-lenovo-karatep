@@ -1,10 +1,10 @@
 # Maintainer: mohamed4k-1 <mohamed4k-1@users.noreply.github.com>
 pkgname=iio-sensor-proxy
 pkgver=3.9
-pkgrel=3
+pkgrel=4
 pkgdesc="IIO sensors to D-Bus proxy with buffered QCOM proximity support"
 url="https://gitlab.freedesktop.org/hadess/iio-sensor-proxy"
-arch="all"
+arch="aarch64"
 license="GPL-2.0-or-later"
 depends="dbus"
 makedepends="""
