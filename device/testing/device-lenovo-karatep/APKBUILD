@@ -3,7 +3,7 @@ maintainer="mohamed4k-1 <mohamed4k-1@users.noreply.github.com>"
 pkgname=device-lenovo-karatep
 pkgdesc="Lenovo K6 Note (karatep / K53a48)"
 pkgver=5
-pkgrel=0
+pkgrel=1
 url="https://nura.eco"
 license="MIT"
 arch="aarch64"
@@ -12,6 +12,7 @@ depends="
 	alsa-ucm-conf-lenovo-karatep
 	firmware-qcom-adreno-a530
 	linux-lenovo-karatep
+	iio-sensor-proxy
 	lk2nd-msm8952
 	mkbootimg
 	msm-firmware-loader

@@ -53,10 +53,12 @@ jobs:
           mkdir -p /tmp/pmaports/device/testing
           rm -rf /tmp/pmaports/device/*/device-lenovo-karatep \
                  /tmp/pmaports/device/*/linux-lenovo-karatep \
-                 /tmp/pmaports/device/*/alsa-ucm-conf-lenovo-karatep
+                 /tmp/pmaports/device/*/alsa-ucm-conf-lenovo-karatep \
+                 /tmp/pmaports/device/*/iio-sensor-proxy
           cp -r "${{ github.workspace }}/device/testing/device-lenovo-karatep" /tmp/pmaports/device/testing/
           cp -r "${{ github.workspace }}/device/testing/linux-lenovo-karatep" /tmp/pmaports/device/testing/
           cp -r "${{ github.workspace }}/device/testing/alsa-ucm-conf-lenovo-karatep" /tmp/pmaports/device/testing/
+          cp -r "${{ github.workspace }}/device/testing/iio-sensor-proxy-lenovo-karatep" /tmp/pmaports/device/testing/iio-sensor-proxy
 
       - name: Configure pmbootstrap and update package checksums
         run: |
@@ -83,12 +85,12 @@ jobs:
             "sudo_timer = True" \
             > "$HOME/.config/pmbootstrap_v3.cfg"
           python3 "$PMB" -y status
-          python3 "$PMB" -y --details-to-stdout checksum linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
+          python3 "$PMB" -y --details-to-stdout checksum linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep iio-sensor-proxy device-lenovo-karatep
 
       - name: Build karatep packages and Nura image
         run: |
           PMB="/tmp/pmbootstrap/pmbootstrap.py"
-          python3 "$PMB" -y --details-to-stdout build linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep device-lenovo-karatep
+          python3 "$PMB" -y --details-to-stdout build linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep iio-sensor-proxy device-lenovo-karatep
           sudo rm -f /tmp/pmb_work/cache_http/APKINDEX_* /tmp/pmb_work/cache_apk_*/APKINDEX.*
           python3 "$PMB" -y --details-to-stdout update
           python3 "$PMB" -y --details-to-stdout install --password 147147 --no-sparse
