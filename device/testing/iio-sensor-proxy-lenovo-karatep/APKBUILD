@@ -6,6 +6,7 @@ pkgdesc="IIO sensors to D-Bus proxy with buffered QCOM proximity support"
 url="https://gitlab.freedesktop.org/hadess/iio-sensor-proxy"
 arch="aarch64"
 license="GPL-2.0-or-later"
+options="!pmb:crossdirect"
 depends="dbus"
 makedepends="
 	eudev-dev
