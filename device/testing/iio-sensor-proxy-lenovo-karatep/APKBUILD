@@ -7,14 +7,14 @@ url="https://gitlab.freedesktop.org/hadess/iio-sensor-proxy"
 arch="aarch64"
 license="GPL-2.0-or-later"
 depends="dbus"
-makedepends="""
+makedepends="
 	eudev-dev
 	glib-dev
 	libgudev-dev
 	meson
 	polkit-dev
 	libssc-dev
-	"""
+	"
 subpackages="$pkgname-openrc $pkgname-systemd $pkgname-udev $pkgname-dbg"
 source="https://gitlab.freedesktop.org/hadess/iio-sensor-proxy/-/archive/$pkgver/iio-sensor-proxy-$pkgver.tar.gz
 	iio-sensor-proxy.initd
