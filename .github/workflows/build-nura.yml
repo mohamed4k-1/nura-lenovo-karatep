@@ -101,6 +101,11 @@ jobs:
             tar -C /tmp/nura-out -czf /tmp/nura-out/dtbs.tar.gz dtbs
             rm -rf /tmp/nura-out/dtbs
           fi
+          mkdir -p /tmp/nura-apks
+          find /tmp/pmb_work/packages -type f -name '*.apk' ! -name '*-dbg-*' ! -name '*-doc-*' -exec cp -t /tmp/nura-apks {} +
+          if [ -n "$(ls -A /tmp/nura-apks 2>/dev/null)" ]; then
+            tar -C /tmp/nura-apks -czf /tmp/nura-out/nura-karatep-apks.tar.gz .
+          fi
           ls -lh /tmp/nura-out/
           for img in /tmp/nura-out/*.img; do
             [ -f "$img" ] || continue
