@@ -1,0 +1,11 @@
+[Unit]
+Description=Lenovo K6 Note capacitive nav key remapper for Phosh
+After=systemd-udevd.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/bin/karatep-navkeys
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

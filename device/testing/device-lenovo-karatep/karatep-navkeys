@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Translate Lenovo K6 Note capacitive nav keys for Phosh without grabbing touch."""
+
+import fcntl
+import os
+import struct
+import time
+
+UI_SET_EVBIT = 0x40045564
+UI_SET_KEYBIT = 0x40045565
+UI_DEV_CREATE = 0x5501
+UI_DEV_DESTROY = 0x5502
+
+EV_SYN = 0x00
+EV_KEY = 0x01
+SYN_REPORT = 0x00
+
+KEY_ESC = 1
+KEY_HOME = 102
+KEY_BACK = 158
+KEY_CONFIG = 171    # XKB XF86Tools -> Phosh toggle-overview (Recents)
+KEY_HOMEPAGE = 172  # XKB XF86HomePage -> Phosh toggle-application-view (Home)
+KEY_APPSELECT = 580
+
+REMAP = {
+    KEY_APPSELECT: KEY_CONFIG,
+    KEY_HOME: KEY_HOMEPAGE,
+    KEY_BACK: KEY_ESC,
+}
+
+SRC_DEV = "/dev/input/by-path/platform-78b7000.i2c-event"
+INPUT_EVENT = struct.Struct("<qqHHi")
+
+
+def create_uinput():
+    """Open /dev/uinput and register the remapped nav-key virtual device."""
+    fd = os.open("/dev/uinput", os.O_WRONLY | os.O_NONBLOCK)
+    fcntl.ioctl(fd, UI_SET_EVBIT, EV_KEY)
+    for key in REMAP.values():
+        fcntl.ioctl(fd, UI_SET_KEYBIT, key)
+    uidev = struct.pack(
+        "80sHHHHI" + "i" * 256,
+        b"karatep-navkeys",
+        0x18,
+        0x0001,
+        0x0001,
+        1,
+        0,
+        *([0] * 256),
+    )
+    os.write(fd, uidev)
+    fcntl.ioctl(fd, UI_DEV_CREATE)
+    return fd
+
+
+def emit_key(ufd, code, val):
+    """Emit a single EV_KEY + SYN_REPORT pair to uinput."""
+    now = time.time()
+    sec = int(now)
+    usec = int((now - sec) * 1_000_000)
+    os.write(ufd, INPUT_EVENT.pack(sec, usec, EV_KEY, code, val))
+    os.write(ufd, INPUT_EVENT.pack(sec, usec, EV_SYN, SYN_REPORT, 0))
+
+
+def main():
+    while not os.path.exists(SRC_DEV):
+        time.sleep(0.5)
+    ufd = create_uinput()
+    try:
+        with open(SRC_DEV, "rb") as src:
+            while True:
+                pkt = src.read(INPUT_EVENT.size)
+                if len(pkt) < INPUT_EVENT.size:
+                    break
+                _, _, typ, code, val = INPUT_EVENT.unpack(pkt)
+                if typ == EV_KEY and code in REMAP:
+                    emit_key(ufd, REMAP[code], val)
+    finally:
+        try:
+            fcntl.ioctl(ufd, UI_DEV_DESTROY)
+        except OSError:
+            pass
+        os.close(ufd)
+
+
+if __name__ == "__main__":
+    main()
