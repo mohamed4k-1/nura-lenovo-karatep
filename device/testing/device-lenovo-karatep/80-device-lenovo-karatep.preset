@@ -1,1 +1,2 @@
 enable karatep-navkeys.service
+enable karatep-dual-torch.service

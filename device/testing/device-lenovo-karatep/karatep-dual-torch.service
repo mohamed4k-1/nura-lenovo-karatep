@@ -1,0 +1,10 @@
+[Unit]
+Description=Mirror amber:flash torch state to white:torch for dual-tone flashlight
+After=multi-user.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/bin/karatep-dual-torch
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
