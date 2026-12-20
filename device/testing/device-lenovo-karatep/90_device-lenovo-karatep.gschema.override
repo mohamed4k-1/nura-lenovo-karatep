@@ -1,0 +1,3 @@
+[org.gnome.shell.keybindings]
+toggle-overview=['XF86Tools']
+toggle-application-view=['<Super>a', 'XF86HomePage']
