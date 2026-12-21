@@ -3,7 +3,7 @@ maintainer="mohamed4k-1 <mohamed4k-1@users.noreply.github.com>"
 pkgname=device-lenovo-karatep
 pkgdesc="Lenovo K6 Note (karatep / K53a48)"
 pkgver=5
-pkgrel=4
+pkgrel=5
 url="https://nura.eco"
 license="MIT"
 arch="aarch64"
@@ -11,12 +11,17 @@ options="!check !archcheck"
 depends="
 	alsa-ucm-conf-lenovo-karatep
 	firmware-qcom-adreno-a530
+	fprintd
+	fprintd-pam
+	fprintd-systemd
+	libfprint>=1.94.100
 	linux-lenovo-karatep
 	iio-sensor-proxy
 	lk2nd-msm8952
 	mkbootimg
 	msm-firmware-loader
 	postmarketos-base
+	py3-gobject3
 	python3
 	qbootctl
 	soc-qcom-msm89x7
@@ -30,7 +35,10 @@ source="
 	karatep-navkeys.service
 	karatep-dual-torch
 	karatep-dual-torch.service
+	karatep-fprint-unlock
+	karatep-fprint-unlock.service
 	karatep-fpc.conf
+	pam-polkit-1
 	spidev.conf
 	imx219.yaml
 	s5k3p3sx.yaml
@@ -52,13 +60,21 @@ package() {
 		"$pkgdir"/usr/bin/karatep-dual-torch
 	install -Dm644 "$srcdir"/karatep-dual-torch.service \
 		"$pkgdir"/usr/lib/systemd/system/karatep-dual-torch.service
+	install -Dm755 "$srcdir"/karatep-fprint-unlock \
+		"$pkgdir"/usr/bin/karatep-fprint-unlock
+	install -Dm644 "$srcdir"/karatep-fprint-unlock.service \
+		"$pkgdir"/usr/lib/systemd/system/karatep-fprint-unlock.service
 	install -Dm644 "$srcdir"/karatep-fpc.conf \
 		"$pkgdir"/usr/lib/systemd/system/fprintd.service.d/karatep-fpc.conf
+	install -Dm644 "$srcdir"/pam-polkit-1 \
+		"$pkgdir"/etc/pam.d/polkit-1
 	install -d "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants
 	ln -s ../karatep-navkeys.service \
 		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/karatep-navkeys.service
 	ln -s ../karatep-dual-torch.service \
 		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/karatep-dual-torch.service
+	ln -s ../karatep-fprint-unlock.service \
+		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/karatep-fprint-unlock.service
 	install -Dm644 "$srcdir"/spidev.conf \
 		"$pkgdir"/etc/modprobe.d/spidev.conf
 	install -Dm644 "$srcdir"/imx219.yaml \
@@ -78,10 +94,13 @@ af30e75e4fb986dceb5d192a0c6a0821be3d709ffa0cf9e000180714c1975235b9b4b580fee82b05
 c28c07ff52ceec84c76f9356c92df6bca2581cb02f9dc24afb62be93688fafe9d1053262070b79bab97db8374cfa90fae6248a7188dd29d7414abf9b7fafd973  karatep-navkeys.service
 fa12ab4ca09fe7f2eb6462ead3d1588febffb787f45026b16b74bdd6ea9feb2d6caea806b767a4e4e02e9af1d869ce67b2eb4a2e06b2f58cd78f7c10957aa46d  karatep-dual-torch
 1da01f571273cce3f8aae052d05df527d1ca86dec428039b4d4271a5da0788f61b4966071052a2939903ebb6129bf6732a7265f75714024d36fde0bcb3a62f43  karatep-dual-torch.service
+8a81a01a93e2de481e973ec3cd6e2d980f62aec5f52730c0930b17b945811d35d712306b1fb29cff26e3bffee7fd0c5923369d5c5c4f40c37849323fe7f2f61b  karatep-fprint-unlock
+368126e891ebe2cfaddf6f800d4704fa09c74b532edacf7e3979a73d3d8bf57d13171f7f4fff1db45ad6f1673900cdb9d7eb14a7537bcd3084124bb8c4774e1c  karatep-fprint-unlock.service
 45953a3bcb86ac695666f259d2546e1e2e5432492dc6f595ea9109549c112076e992438e7993cd2c3b9569556ffef4a4935574719a162af2650df909dd846d8d  karatep-fpc.conf
+ffbe8f57dccd83aef2214d2a2ccf606da02aecc71defe907501c491f2583b247c908f88a1c99b7674dd9aeba442533c4a61d3797fa8f4157efc72a33f503e332  pam-polkit-1
 cf7f1fdc78c0b3beeebf6c60589c7c5364db2946014cb615aa1c3396d6697c1011fd8b7e35b08931d13201c52d998878f0025cd58cdb61dbeab2033f0e02325b  spidev.conf
 9bb3fc05698e9ed62ecade8cdf4ad4242c3b061ad27a48fadd9f4b02d779ed27cbec90c718d7a2dd5b82b9ae22427e5d3da39f01447e78aad5bb3cf7680fc8c6  imx219.yaml
 9bb3fc05698e9ed62ecade8cdf4ad4242c3b061ad27a48fadd9f4b02d779ed27cbec90c718d7a2dd5b82b9ae22427e5d3da39f01447e78aad5bb3cf7680fc8c6  s5k3p3sx.yaml
-6a7a65e2aa10502aa4b0c2aa7e614bc2882ff20eaff08af9387b124f06aaa128c9f6c0c1b1f32f8300db9b7892d6b6b4b7ecc00d3e289aa06f1ec628d81e898a  80-device-lenovo-karatep.preset
+dc56752a2611408e454bac1cb079243de5f04235a68cd5a23534003ac6a13434e0d32edbd79ed21310f6d064a6d0e8f9dc0b1e8537eb93f35dc17aa1cc11bc4d  80-device-lenovo-karatep.preset
 1288a852e484a38e8ecb0db65c8ade4c5b289e580bf71762213bec7f39b273a0f34570bc561ebfa42fa4b9ba742045f5e4068e05e6da42d1e539360e63353b21  90_device-lenovo-karatep.gschema.override
 "

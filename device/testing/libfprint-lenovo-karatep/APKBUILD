@@ -1,0 +1,56 @@
+# Maintainer: mohamed4k-1 <mohamed4k-1@users.noreply.github.com>
+pkgname=libfprint
+pkgver=1.94.100
+pkgrel=0
+_commit="5df00b33c55f08851fd2f68d23f2fcd0cb784dce"
+pkgdesc="Library for fingerprint readers (with FPC1022/1035 SPI + SIGFM for karatep)"
+url="https://github.com/gotenksIN/libfprint-fpc-disum"
+arch="aarch64"
+license="LGPL-2.1-or-later"
+options="!check !pmb:crossdirect"
+makedepends="
+	eudev-dev
+	glib-dev
+	gobject-introspection-dev
+	libgudev-dev
+	libgusb-dev
+	linux-headers
+	meson
+	opencv-dev
+	openssl-dev
+	pixman-dev
+	"
+subpackages="$pkgname-dev $pkgname-udev"
+source="
+	libfprint-fpc-disum-$_commit.tar.gz::https://codeload.github.com/gotenksIN/libfprint-fpc-disum/tar.gz/$_commit
+	libfprint-fpc1022-spi-meson.patch
+	fpc1022_spi.c
+	"
+builddir="$srcdir/libfprint-fpc-disum-$_commit"
+
+prepare() {
+	default_prepare
+	cp "$srcdir"/fpc1022_spi.c "$builddir"/libfprint/drivers/fpc1022_spi.c
+}
+
+build() {
+	abuild-meson \
+		-Ddrivers=fpc1022_spi \
+		-Dgtk-examples=false \
+		-Ddoc=false \
+		-Dudev_hwdb=disabled \
+		-Dudev_rules=enabled \
+		-Dinstalled-tests=false \
+		output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output --no-rebuild
+}
+
+sha512sums="
+9ff2a9fe47720473c0ef4bd0c11241548de8b7a4cc7b5c93f510ab1d5ca3dc9a980ef8551bb93d3798303c7b56da33f4352ca0eaf241ab01599bb6ce6ed88b22  libfprint-fpc-disum-5df00b33c55f08851fd2f68d23f2fcd0cb784dce.tar.gz
+ddb25812ce66d20e364dd43e07e9aacf07116e7e978db5dd3462e4f12e83257abe7e7cd5d0f0602cf427655848390b3d7073133a8ccbe11445f8ed295e758a70  libfprint-fpc1022-spi-meson.patch
+d33964bdf3c096b7afde3bcd7ec402e2be0954b94326b356c63a02c1b01e06f5d546f4136558f012e1c283408d790e2187a2cf69eea9f27fe815ad924c0bfea1  fpc1022_spi.c
+"

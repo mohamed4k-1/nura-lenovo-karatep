@@ -1,2 +1,3 @@
 enable karatep-navkeys.service
 enable karatep-dual-torch.service
+enable karatep-fprint-unlock.service
