@@ -18,9 +18,9 @@ mainline Linux 7.1.3 tree (`https://github.com/mohamed4k-1/linux`, branch `msm89
   * Dual-tone flash LED (`amber:flash` `led@0` + `white:torch` `led@1`, mirrored by `karatep-dual-torch.service`)
   * Front camera (`imx219`, `3280x2464` @ 14.53 fps, `rotation = <90>`, SoftISP `imx219.yaml`)
   * Rear camera (`samsung,s5k3p3sx`, `4608x3456` @ 30.02 fps, `rotation = <270>`, SoftISP `s5k3p3sx.yaml`); `dw9767` VCM ACKed at `0x0c` on `cci_i2c0` and wired with `dongwoon,dw9768` (`CONFIG_VIDEO_DW9768=m` pending next kernel build)
-  * Fingerprint hardware SPI access (`FPC1022/1035`, `HWID = 0x0121`, `88x112` @ 508 dpi): `spi@7af6000` is TrustZone XPU-locked, so `gpio20..23` are driven via `spi-gpio` + `/dev/spidev0.0` (`bufsiz=16384`) with `gpio8` reset / `gpio9` IRQ; clear ridge images captured in userspace
+  * Fingerprint (`FPC1022/1035`, `HWID = 0x0121`, `112x88` @ 508 dpi): `spi@7af6000` is TrustZone XPU-locked, so `gpio20..23` are driven via `spi-gpio` + `/dev/spidev0.0` (`bufsiz=16384`) with `gpio8` reset / `gpio9` IRQ; working end-to-end with `fprint/fpc1022_spi.c` (`libfprint-fpc-disum` + `SIGFM`, scores `39/10` and `553/10` match vs `0/10` wrong finger) and `pam_fprintd.so` (`fprint/pam.d/{phosh,polkit-1}`)
 * **Remaining / in progress:**
-  * Fingerprint `libfprint` / `fprintd` integration (upstream `libfprint-1.94.9` is USB-only; needs an SPI driver + matcher suited to `88x112` such as SIGFM)
+  * Packaging the patched `libfprint` (`fprint/fpc1022_spi.c` + `fprint/libfprint-fpc1022-spi-meson.patch`) as an APK so fresh images get fingerprint out of the box (currently built and installed on device; `device-lenovo-karatep` ships `spidev.conf` and `karatep-fpc.conf`)
   * Rear camera binned preview mode in `s5k2xx.c` (SoftISP debayering 16 MP on Adreno 505 currently runs ~49 ms/frame in Snapshot)
   * Native `leds-group-multicolor` DTS binding (`CONFIG_LEDS_GROUP_MULTICOLOR=m` enabled for next kernel build) to replace `karatep-dual-torch.service`
   * Adreno 505 GTK/UI: `soc-qcom-msm89x7` ships `GSK_RENDERER=cairo` (`adreno-quirks.sh`).

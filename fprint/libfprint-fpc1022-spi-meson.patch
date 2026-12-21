@@ -1,0 +1,24 @@
+diff --git a/libfprint/meson.build b/libfprint/meson.build
+index 6184322..6f1ce11 100644
+--- a/libfprint/meson.build
++++ b/libfprint/meson.build
+@@ -136,6 +136,7 @@ driver_sources = {
+     ),
+     'fpcmoc' : files('drivers/fpcmoc/fpc.c'),
+     'fpc1022' : files('drivers/fpc1022/fpc1022.c'),
++    'fpc1022_spi' : files('drivers/fpc1022_spi.c'),
+     'realtek' : files('drivers/realtek/realtek.c'),
+     'focaltech_moc' : files('drivers/focaltech_moc/focaltech_moc.c'),
+     'mafpmoc' : files('drivers/mafpmoc/mafpmoc.c'),
+diff --git a/meson.build b/meson.build
+index d5f4231..15456ed 100644
+--- a/meson.build
++++ b/meson.build
+@@ -162,6 +162,7 @@ drivers_info = {
+ 
+     # SIGFM driver (non-optional if OpenCV is available)
+     'fpc1022': { 'sigfm': true, 'helper': ['openssl'], 'optional': not have_opencv },
++    'fpc1022_spi': { 'sigfm': true, 'helper': ['udev'], 'optional': not have_opencv },
+ 
+     # SPI driver (non-optional if SPI is available)
+     'elanspi': { 'spi': true, 'helper': ['udev'], 'optional': not have_spi },

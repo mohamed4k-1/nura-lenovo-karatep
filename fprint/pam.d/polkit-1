@@ -1,0 +1,9 @@
+#%PAM-1.0
+auth     requisite  pam_nologin.so
+auth     required   pam_env.so
+auth     sufficient pam_fprintd.so max-tries=1 timeout=5
+auth     required   pam_unix.so
+account  required   pam_unix.so
+session  required   pam_unix.so
+session  required   pam_limits.so
+password required   pam_unix.so
