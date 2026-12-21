@@ -1,0 +1,13 @@
+[Unit]
+Description=Touch-to-unlock locked Phosh session via fprintd
+After=systemd-logind.service fprintd.service
+Wants=fprintd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/karatep-fprint-unlock
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
