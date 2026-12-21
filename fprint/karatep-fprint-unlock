@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""Touch-to-unlock helper for Phosh/logind on Lenovo K6 Note (karatep).
+
+Watches systemd-logind graphical sessions over D-Bus:
+- Starts `fprintd-verify <user>` only while a graphical session is locked
+  and the system is not suspending.
+- Calls `org.freedesktop.login1.Session.Unlock()` on `verify-match`.
+- Stops `fprintd-verify` immediately on unlock or before suspend so the
+  sensor is released cleanly for `fprintd-enroll` and `polkit-1`.
+"""
+
+import os
+import signal
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("GLib", "2.0")
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+try:
+    gi.require_version("GLibUnix", "2.0")
+    from gi.repository import GLibUnix  # noqa: E402
+except (ImportError, ValueError):
+    GLibUnix = None
+
+LOGIN1_BUS = "org.freedesktop.login1"
+LOGIN1_PATH = "/org/freedesktop/login1"
+LOGIN1_MGR_IFACE = "org.freedesktop.login1.Manager"
+LOGIN1_SESS_IFACE = "org.freedesktop.login1.Session"
+PROPS_IFACE = "org.freedesktop.DBus.Properties"
+
+MAX_FAST_FAILS = 5
+RETRY_DELAY_MS = 400
+BACKOFF_DELAY_MS = 5000
+NO_PRINTS_DELAY_MS = 30000
+
+
+class FprintUnlockDaemon:
+    def __init__(self) -> None:
+        self.loop = GLib.MainLoop()
+        self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        self.sessions: dict[str, dict] = {}
+        self.sleeping = False
+        self.proc: subprocess.Popen | None = None
+        self.proc_session: str | None = None
+        self.proc_user: str | None = None
+        self.watch_id: int = 0
+        self.retry_id: int = 0
+        self.fail_count: int = 0
+
+        self.bus.signal_subscribe(
+            LOGIN1_BUS,
+            LOGIN1_MGR_IFACE,
+            "SessionNew",
+            LOGIN1_PATH,
+            None,
+            Gio.DBusSignalFlags.NONE,
+            self._on_session_new,
+        )
+        self.bus.signal_subscribe(
+            LOGIN1_BUS,
+            LOGIN1_MGR_IFACE,
+            "SessionRemoved",
+            LOGIN1_PATH,
+            None,
+            Gio.DBusSignalFlags.NONE,
+            self._on_session_removed,
+        )
+        self.bus.signal_subscribe(
+            LOGIN1_BUS,
+            LOGIN1_MGR_IFACE,
+            "PrepareForSleep",
+            LOGIN1_PATH,
+            None,
+            Gio.DBusSignalFlags.NONE,
+            self._on_prepare_for_sleep,
+        )
+        self.bus.signal_subscribe(
+            LOGIN1_BUS,
+            PROPS_IFACE,
+            "PropertiesChanged",
+            None,
+            LOGIN1_SESS_IFACE,
+            Gio.DBusSignalFlags.NONE,
+            self._on_session_props_changed,
+        )
+
+        self._load_sessions()
+        self._reconcile()
+
+    def _get_prop(self, path: str, iface: str, prop: str):
+        res = self.bus.call_sync(
+            LOGIN1_BUS,
+            path,
+            PROPS_IFACE,
+            "Get",
+            GLib.Variant("(ss)", (iface, prop)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            2000,
+            None,
+        )
+        return res.unpack()[0]
+
+    def _track_session(self, path: str) -> None:
+        try:
+            sess_type = self._get_prop(path, LOGIN1_SESS_IFACE, "Type")
+            sess_class = self._get_prop(path, LOGIN1_SESS_IFACE, "Class")
+            if sess_type not in ("wayland", "x11") or sess_class != "user":
+                return
+            user = self._get_prop(path, LOGIN1_SESS_IFACE, "Name")
+            uid = int(self._get_prop(path, LOGIN1_SESS_IFACE, "User")[0])
+            locked = bool(self._get_prop(path, LOGIN1_SESS_IFACE, "LockedHint"))
+            active = bool(self._get_prop(path, LOGIN1_SESS_IFACE, "Active"))
+        except GLib.Error:
+            return
+        self.sessions[path] = {"user": user, "uid": uid, "locked": locked, "active": active}
+
+    def _load_sessions(self) -> None:
+        try:
+            res = self.bus.call_sync(
+                LOGIN1_BUS,
+                LOGIN1_PATH,
+                LOGIN1_MGR_IFACE,
+                "ListSessions",
+                None,
+                None,
+                Gio.DBusCallFlags.NONE,
+                2000,
+                None,
+            )
+            for _sid, _uid, _user, _seat, path in res.unpack()[0]:
+                self._track_session(path)
+        except GLib.Error as exc:
+            print(f"karatep-fprint-unlock: ListSessions failed: {exc}", flush=True)
+
+    def _on_session_new(self, _conn, _sender, _path, _iface, _sig, params) -> None:
+        _sid, path = params.unpack()
+        self._track_session(path)
+        self._reconcile()
+
+    def _on_session_removed(self, _conn, _sender, _path, _iface, _sig, params) -> None:
+        _sid, path = params.unpack()
+        if self.sessions.pop(path, None) is not None:
+            self._reconcile()
+
+    def _on_prepare_for_sleep(self, _conn, _sender, _path, _iface, _sig, params) -> None:
+        self.sleeping = bool(params.unpack()[0])
+        if self.sleeping:
+            self._cancel_retry()
+            self._stop_verify()
+        else:
+            self.fail_count = 0
+            self._reconcile()
+
+    def _on_session_props_changed(self, _conn, _sender, path, _iface, _sig, params) -> None:
+        if path not in self.sessions:
+            self._track_session(path)
+            if path not in self.sessions:
+                return
+        _iface_name, changed, _invalidated = params.unpack()
+        updated = False
+        if "LockedHint" in changed:
+            self.sessions[path]["locked"] = bool(changed["LockedHint"])
+            updated = True
+        if "Active" in changed:
+            self.sessions[path]["active"] = bool(changed["Active"])
+            updated = True
+        if updated:
+            if not self.sessions[path]["locked"]:
+                self.fail_count = 0
+            self._reconcile()
+
+    def _locked_target(self) -> tuple[str | None, str | None]:
+        for path, info in self.sessions.items():
+            if info["locked"] and info["active"]:
+                return path, info["user"]
+        return None, None
+
+    def _cancel_retry(self) -> None:
+        if self.retry_id:
+            GLib.source_remove(self.retry_id)
+            self.retry_id = 0
+
+    def _schedule_retry(self, delay_ms: int) -> None:
+        self._cancel_retry()
+        self.retry_id = GLib.timeout_add(delay_ms, self._on_retry_timer)
+
+    def _on_retry_timer(self) -> bool:
+        self.retry_id = 0
+        self._reconcile()
+        return GLib.SOURCE_REMOVE
+
+    def _stop_verify(self) -> None:
+        if self.watch_id:
+            GLib.source_remove(self.watch_id)
+            self.watch_id = 0
+        if self.proc is not None:
+            proc = self.proc
+            self.proc = None
+            self.proc_session = None
+            self.proc_user = None
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            if proc.stdout is not None:
+                proc.stdout.close()
+
+    def _wake_screen(self, uid: int) -> None:
+        bus_addr = f"unix:path=/run/user/{uid}/bus"
+        env = {"DBUS_SESSION_BUS_ADDRESS": bus_addr}
+        cmds = [
+            [
+                "gdbus", "call", "--session",
+                "--dest", "org.gnome.Mutter.DisplayConfig",
+                "--object-path", "/org/gnome/Mutter/DisplayConfig",
+                "--method", "org.freedesktop.DBus.Properties.Set",
+                "org.gnome.Mutter.DisplayConfig", "PowerSaveMode", "<int32 0>",
+            ],
+            [
+                "gdbus", "call", "--session",
+                "--dest", "org.gnome.ScreenSaver",
+                "--object-path", "/org/gnome/ScreenSaver",
+                "--method", "org.gnome.ScreenSaver.SetActive", "false",
+            ],
+        ]
+        for cmd in cmds:
+            try:
+                subprocess.run(
+                    cmd,
+                    user=uid,
+                    env=env,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2.0,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+
+    def _unlock_session(self, path: str) -> None:
+        uid = self.sessions.get(path, {}).get("uid")
+        try:
+            self.bus.call_sync(
+                LOGIN1_BUS,
+                path,
+                LOGIN1_SESS_IFACE,
+                "Unlock",
+                None,
+                None,
+                Gio.DBusCallFlags.NONE,
+                2000,
+                None,
+            )
+            if uid is not None:
+                self._wake_screen(uid)
+            print(f"karatep-fprint-unlock: unlocked+woke {path}", flush=True)
+        except GLib.Error as exc:
+            print(f"karatep-fprint-unlock: Unlock({path}) failed: {exc}", flush=True)
+
+    def _start_verify(self, path: str, user: str) -> None:
+        if self.proc is not None:
+            return
+        try:
+            proc = subprocess.Popen(
+                ["fprintd-verify", user],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+        except OSError as exc:
+            print(f"karatep-fprint-unlock: failed to spawn fprintd-verify: {exc}", flush=True)
+            self._schedule_retry(BACKOFF_DELAY_MS)
+            return
+        self.proc = proc
+        self.proc_session = path
+        self.proc_user = user
+        self.watch_id = GLib.child_watch_add(proc.pid, self._on_verify_exit)
+
+    def _on_verify_exit(self, _pid: int, status: int) -> None:
+        self.watch_id = 0
+        proc = self.proc
+        path = self.proc_session
+        self.proc = None
+        self.proc_session = None
+        self.proc_user = None
+        if proc is None:
+            return
+
+        out = ""
+        try:
+            if proc.stdout is not None:
+                out = proc.stdout.read()
+                proc.stdout.close()
+        except OSError:
+            pass
+        rc = os.waitstatus_to_exitcode(status)
+        proc.returncode = rc
+
+        if self.sleeping:
+            return
+        target_path, _target_user = self._locked_target()
+        if target_path != path or path is None:
+            return
+
+        if rc == 0 and "verify-match" in out:
+            self.fail_count = 0
+            self._unlock_session(path)
+            return
+
+        low = out.lower()
+        if "no fingerprints" in low or "no devices available" in low or "list_enrolled" in low:
+            self._schedule_retry(NO_PRINTS_DELAY_MS)
+            return
+
+        if "verify-no-match" in out:
+            self.fail_count += 1
+            delay = BACKOFF_DELAY_MS if self.fail_count >= MAX_FAST_FAILS else RETRY_DELAY_MS
+            self._schedule_retry(delay)
+            return
+
+        self._schedule_retry(2000)
+
+    def _reconcile(self) -> None:
+        if self.sleeping:
+            self._cancel_retry()
+            self._stop_verify()
+            return
+        target_path, target_user = self._locked_target()
+        if target_path is None or target_user is None:
+            self._cancel_retry()
+            self._stop_verify()
+            return
+        if self.proc is not None:
+            if self.proc_session == target_path and self.proc_user == target_user:
+                return
+            self._stop_verify()
+        if not self.retry_id:
+            self._start_verify(target_path, target_user)
+
+    def shutdown(self) -> None:
+        self._cancel_retry()
+        self._stop_verify()
+        self.loop.quit()
+
+    def run(self) -> None:
+        sig_add = GLibUnix.signal_add if GLibUnix is not None else GLib.unix_signal_add
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            sig_add(GLib.PRIORITY_DEFAULT, sig, lambda *_: (self.shutdown(), False)[1])
+        self.loop.run()
+
+
+def main() -> int:
+    FprintUnlockDaemon().run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
