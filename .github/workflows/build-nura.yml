@@ -54,11 +54,13 @@ jobs:
           rm -rf /tmp/pmaports/device/*/device-lenovo-karatep \
                  /tmp/pmaports/device/*/linux-lenovo-karatep \
                  /tmp/pmaports/device/*/alsa-ucm-conf-lenovo-karatep \
-                 /tmp/pmaports/device/*/iio-sensor-proxy
+                 /tmp/pmaports/device/*/iio-sensor-proxy \
+                 /tmp/pmaports/device/*/libfprint
           cp -r "${{ github.workspace }}/device/testing/device-lenovo-karatep" /tmp/pmaports/device/testing/
           cp -r "${{ github.workspace }}/device/testing/linux-lenovo-karatep" /tmp/pmaports/device/testing/
           cp -r "${{ github.workspace }}/device/testing/alsa-ucm-conf-lenovo-karatep" /tmp/pmaports/device/testing/
           cp -r "${{ github.workspace }}/device/testing/iio-sensor-proxy-lenovo-karatep" /tmp/pmaports/device/testing/iio-sensor-proxy
+          cp -r "${{ github.workspace }}/device/testing/libfprint-lenovo-karatep" /tmp/pmaports/device/testing/libfprint
 
       - name: Configure pmbootstrap and update package checksums
         run: |
@@ -73,6 +75,13 @@ jobs:
             -o "/tmp/pmb_work/cache_distfiles/linux-lenovo-karatep-${COMMIT}.tar.gz" FETCH_HEAD
           chmod 644 "/tmp/pmb_work/cache_distfiles/linux-lenovo-karatep-${COMMIT}.tar.gz"
           rm -rf /tmp/linux-src
+          LF_COMMIT=$(sed -n 's/^_commit="\([^"]*\)"/\1/p' "${{ github.workspace }}/device/testing/libfprint-lenovo-karatep/APKBUILD")
+          git init /tmp/libfprint-src
+          git -C /tmp/libfprint-src fetch --depth=1 https://github.com/gotenksIN/libfprint-fpc-disum.git "$LF_COMMIT"
+          git -C /tmp/libfprint-src archive --format=tar.gz --prefix="libfprint-fpc-disum-${LF_COMMIT}/" \
+            -o "/tmp/pmb_work/cache_distfiles/libfprint-fpc-disum-${LF_COMMIT}.tar.gz" FETCH_HEAD
+          chmod 644 "/tmp/pmb_work/cache_distfiles/libfprint-fpc-disum-${LF_COMMIT}.tar.gz"
+          rm -rf /tmp/libfprint-src
           printf '%s\n' \
             "[pmbootstrap]" \
             "aports = /tmp/pmaports" \
@@ -85,12 +94,12 @@ jobs:
             "sudo_timer = True" \
             > "$HOME/.config/pmbootstrap_v3.cfg"
           python3 "$PMB" -y status
-          python3 "$PMB" -y --details-to-stdout checksum linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep iio-sensor-proxy device-lenovo-karatep
+          python3 "$PMB" -y --details-to-stdout checksum linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep iio-sensor-proxy libfprint device-lenovo-karatep
 
       - name: Build karatep packages and Nura image
         run: |
           PMB="/tmp/pmbootstrap/pmbootstrap.py"
-          python3 "$PMB" -y --details-to-stdout build linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep iio-sensor-proxy device-lenovo-karatep
+          python3 "$PMB" -y --details-to-stdout build linux-lenovo-karatep alsa-ucm-conf-lenovo-karatep iio-sensor-proxy libfprint device-lenovo-karatep
           sudo rm -f /tmp/pmb_work/cache_http/APKINDEX_* /tmp/pmb_work/cache_apk_*/APKINDEX.*
           python3 "$PMB" -y --details-to-stdout update
           python3 "$PMB" -y --details-to-stdout install --password 147147 --no-sparse
@@ -136,8 +145,24 @@ jobs:
           TAG_NAME: nura-${{ github.event.inputs.ui || 'phosh' }}-${{ github.run_id }}
         run: |
           mapfile -t ASSETS < <(find /tmp/nura-out -maxdepth 1 -type f | sort)
+          printf '%s\n' \
+            'Built from `mohamed4k-1/linux` (`msm89x7/7.1.3`). Default SSH/login user: `user`, password: `147147`.' \
+            '' \
+            'Includes:' \
+            '- Mainline Linux 7.1.3 (`CONFIG_VIDEO_DW9768=m`, `CONFIG_LEDS_GROUP_MULTICOLOR=m`)' \
+            '- Display, touch, capacitive nav keys, audio (UCM2), Wi-Fi, BT, modem, USB OTG, haptics, Venus video, ADSP IIO sensors (incl. ALS)' \
+            '- Front (`imx219`) & rear (`s5k3p3sx` + `dw9767` VCM) cameras with SoftISP configs' \
+            '- Dual-tone flash torch (`karatep-dual-torch.service`)' \
+            '- Out-of-the-box FPC1022/1035 fingerprint (`libfprint-1.94.100` w/ `fpc1022_spi` + SIGFM, `karatep-fprint-unlock.service`, `polkit-1` PAM)' \
+            '' \
+            'Known notes:' \
+            '- Enroll fingers via CLI: `sudo fprintd-enroll -f right-index-finger user` (GNOME Settings row is hidden without `org.gnome.login-screen`).' \
+            '- Touch-to-unlock wakes from screen-off (deep-suspend IRQ wake is not wired yet).' \
+            '- Rear camera preview runs at 16 MP (~49 ms/frame in Snapshot); SoftISP color tuning YAML is a starting point.' \
+            '- SSH remains password-only.' \
+            > /tmp/release-notes.md
           gh release create "$TAG_NAME" "${ASSETS[@]}" \
             --target "${{ github.sha }}" \
             --title "Nura (${{ github.event.inputs.ui || 'phosh' }}) for Lenovo K6 Note (#${{ github.run_number }})" \
-            --notes "Built from mohamed4k-1/linux (msm89x7/7.1.3). Default SSH/login user: \`user\`, password: \`147147\`." \
+            --notes-file /tmp/release-notes.md \
             --prerelease
